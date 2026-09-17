@@ -1,0 +1,19 @@
+{
+  "name": "ue-config-generator",
+  "version": "1.0.0",
+  "description": "XLSX -> UE C++ Config.h + JSON",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "29.1.3"
+  }
+}

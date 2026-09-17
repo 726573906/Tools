@@ -1,0 +1,20 @@
+[
+	{
+		"ItemID": 1001,
+		"ItemName": "铁剑",
+		"IsEquippable": true,
+		"InitialPosition": "100,200,0"
+	},
+	{
+		"ItemID": 1002,
+		"ItemName": "铜盾",
+		"IsEquippable": false,
+		"InitialPosition": "300,400,0"
+	},
+	{
+		"ItemID": 1003,
+		"ItemName": "金盔",
+		"IsEquippable": true,
+		"InitialPosition": "500,600,100"
+	}
+]
