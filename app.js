@@ -724,6 +724,13 @@
         setupDragDrop();
         setupFormatHelp();
 
+        document.getElementById('btnOpenNetProtoGen').addEventListener('click', function () {
+            if (window.netproto && window.netproto.openNetProtoGen) {
+                window.netproto.openNetProtoGen();
+            } else {
+                log('当前环境不支持打开协议生成模块', 'error');
+            }
+        });
         document.getElementById('btnSelectHeaderDir').addEventListener('click', selectHeaderDirectory);
         document.getElementById('btnGenerate').addEventListener('click', generateAll);
         document.getElementById('btnClearList').addEventListener('click', function () {

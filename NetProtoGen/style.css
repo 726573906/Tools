@@ -1,0 +1,100 @@
+/* NetProtoGen 模块样式（与主应用保持一致的配色） */
+:root {
+    --bg-primary: #1e1e2e;
+    --bg-secondary: #252535;
+    --bg-tertiary: #2d2d40;
+    --bg-hover: #353550;
+    --bg-input: #1a1a2a;
+    --border-color: #3d3d55;
+    --text-primary: #e0e0e8;
+    --text-secondary: #a0a0b8;
+    --text-muted: #606078;
+    --accent: #c9a227;
+    --accent-hover: #d4af37;
+    --success: #4caf50;
+    --error: #f44336;
+    --radius-sm: 4px;
+    --font-mono: 'Cascadia Code', 'Fira Code', 'Consolas', 'Courier New', monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    overflow: hidden;
+}
+
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+.app-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; height: 52px; background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color); flex-shrink: 0;
+}
+.header-left { display: flex; align-items: center; gap: 10px; }
+.logo { font-size: 16px; font-weight: 600; color: var(--accent); letter-spacing: 0.5px; }
+.version { font-size: 11px; color: var(--text-muted); padding: 2px 6px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+
+.app-main { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 7px 16px; font-size: 13px; font-family: var(--font-sans);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    background: var(--bg-tertiary); color: var(--text-primary);
+    cursor: pointer; transition: all .15s ease; white-space: nowrap;
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-sm { padding: 5px 12px; font-size: 12px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #1a1a2a; font-weight: 600; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost { background: transparent; }
+
+.config-section, .help-section, .log-section {
+    background: var(--bg-secondary); border: 1px solid var(--border-color);
+    border-radius: 8px; padding: 14px 16px;
+}
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.section-hint { font-size: 12px; color: var(--text-muted); }
+
+.config-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.config-label { width: 120px; flex-shrink: 0; color: var(--text-secondary); font-size: 13px; text-align: right; }
+.config-input {
+    flex: 1; min-width: 0; padding: 7px 10px; font-size: 13px;
+    background: var(--bg-input); color: var(--text-primary);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+}
+.config-input:focus { outline: none; border-color: var(--accent); }
+.config-input-short { max-width: 260px; }
+.config-tip { font-size: 12px; color: var(--text-muted); }
+.config-actions { display: flex; align-items: center; gap: 14px; padding-top: 4px; }
+.status-text { font-size: 12px; color: var(--text-secondary); }
+
+.format-code {
+    background: var(--bg-input); border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm); padding: 12px; font-family: var(--font-mono);
+    font-size: 12px; line-height: 1.6; color: var(--text-secondary);
+    overflow-x: auto; white-space: pre;
+}
+.help-note { margin-top: 10px; font-size: 12px; color: var(--text-secondary); line-height: 1.7; }
+.help-note code { font-family: var(--font-mono); color: var(--accent); }
+
+.log-section { flex: 1; min-height: 180px; display: flex; flex-direction: column; }
+.log-console {
+    flex: 1; overflow-y: auto; min-height: 140px; max-height: 320px;
+    background: var(--bg-input); border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm); padding: 10px 12px;
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.7;
+    color: var(--text-secondary); white-space: pre-wrap; word-break: break-all;
+}
+.log-line.error { color: var(--error); }
+.log-line.success { color: var(--success); }

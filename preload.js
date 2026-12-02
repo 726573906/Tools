@@ -29,3 +29,14 @@ contextBridge.exposeInMainWorld('uefs', {
     pickDirectory: function () { return ipcRenderer.invoke('dialog:pickDirectory'); },
     pickFiles: function () { return ipcRenderer.invoke('dialog:pickFiles'); }
 });
+
+// NetProtoGen 通讯协议生成模块
+contextBridge.exposeInMainWorld('netproto', {
+    generate: function (options) { return ipcRenderer.invoke('netproto:generate', options); },
+    getConfig: function () { return ipcRenderer.invoke('netproto:getConfig'); },
+    openNetProtoGen: function () { return ipcRenderer.invoke('module:openNetProtoGen'); },
+    openMain: function () { return ipcRenderer.invoke('module:openMain'); },
+    onNetProtoLog: function (callback) {
+        ipcRenderer.on('netproto:log', function (event, message) { callback(message); });
+    }
+});

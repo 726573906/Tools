@@ -9,6 +9,10 @@ const path = require('path');
 const fs = require('fs');
 const fsp = require('fs').promises;
 
+// NetProtoGen 通讯协议生成模块（独立文件夹）
+const netProtoGen = require('./NetProtoGen/ipc');
+netProtoGen.register(ipcMain);
+
 // 索引目录树时跳过的重型/无关目录
 const PRUNE_DIRS = {
     '.git': 1, '.svn': 1, '.vs': 1, '.idea': 1, 'node_modules': 1,
@@ -51,6 +55,14 @@ app.whenReady().then(function () {
 
 app.on('window-all-closed', function () {
     if (process.platform !== 'darwin') app.quit();
+});
+
+// ===== 模块页面切换 =====
+ipcMain.handle('module:openNetProtoGen', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'NetProtoGen', 'index.html'));
+});
+ipcMain.handle('module:openMain', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
 });
 
 // ===== path 操作 =====

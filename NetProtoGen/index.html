@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>通讯协议生成 - NetProtoGen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <header class="app-header">
+        <div class="header-left">
+            <button id="btnBack" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">通讯协议生成</span>
+            <span class="version">Wiki → UE C++</span>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <section class="config-section">
+            <div class="section-header">
+                <span class="section-title">生成参数</span>
+                <span class="section-hint">参数会保存在本地，下次打开自动填充</span>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">客户端项目路径:</label>
+                <input id="inputClientPath" class="config-input" type="text" placeholder="例如 D:/CatWorld/Client">
+                <button id="btnPickClient" class="btn btn-primary btn-sm">选择目录</button>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">命名空间:</label>
+                <input id="inputNamespace" class="config-input config-input-short" type="text" placeholder="例如 XXX_API">
+                <span class="config-tip">用于 struct / class 前的导出宏</span>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">Wiki 地址:</label>
+                <input id="inputWikiUrl" class="config-input" type="text"
+                       placeholder="http://gitlab.tpulse.cn/catworld/cat/-/wikis/%E5%BF%83%E6%84%BF%E5%8D%95">
+            </div>
+
+            <div class="config-actions">
+                <button id="btnGenerate" class="btn btn-primary">拉取并生成</button>
+                <span id="statusText" class="status-text"></span>
+            </div>
+        </section>
+
+        <section class="help-section">
+            <div class="section-header"><span class="section-title">协议文件格式</span></div>
+            <pre class="format-code">option (cpath) = "Net/WishList";
+option (service) = "WishListService";
+
+```protobuf
+message WishList_C {
+  option (icmd) = 1001;
+  optional int64 roleId = 1;
+  repeated string itemNames = 2;
+}
+
+message WishList_S {
+  option (icmd) = 1002;
+  optional int64 result = 1;
+}
+```</pre>
+            <p class="help-note">
+                生成内容：&lt;项目路径&gt;/&lt;cpath&gt;/msgs/XXX.h、&lt;service&gt;.h/.cpp，以及项目根目录的 NetCMDs.h。
+                已有文件中的 <code>/*-*begin $area*-*/ ... /*-*end $area*-*/</code> 手写区域会被保留。
+            </p>
+        </section>
+
+        <section class="log-section">
+            <div class="section-header">
+                <span class="section-title">日志</span>
+                <button id="btnClearLog" class="btn btn-ghost btn-sm">清空日志</button>
+            </div>
+            <div id="logConsole" class="log-console"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

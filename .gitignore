@@ -1,0 +1,6 @@
+node_modules/
+out/
+
+# 通讯协议生成模块的本地拉取缓存与便携版 Node 依赖
+NetProtoGen/workspace/
+.tools/
