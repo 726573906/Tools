@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ============================================
-echo   打包 UnrealTool 壳子（仅 UnrealTool 文件夹内容）
+echo   打包客户端（仅 UnrealTool 文件夹内容）
 echo ============================================
 echo.
 
@@ -60,7 +60,7 @@ echo.
 
 cd /d "%SHELL_DIR%"
 
-echo 开始打包 UnrealTool，请稍候...
+echo 开始打包客户端，请稍候...
 echo.
 call "%FORGE_CLI%" make
 set "MAKE_EXIT=%errorlevel%"
@@ -73,7 +73,7 @@ if not "%MAKE_EXIT%"=="0" (
 ) else (
     echo.
     echo ============================================
-    echo   UnrealTool 打包成功
+    echo   客户端打包成功
     echo ============================================
     echo 免安装版: UnrealTool\release\UnrealTool-win32-x64\UnrealTool.exe
     echo 安装程序: UnrealTool\release\make\squirrel.windows\x64\

@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ============================================
-echo   UE 通讯协议生成工具
+echo   启动工具
 echo ============================================
 echo.
 
@@ -45,7 +45,7 @@ if not exist "node_modules\electron\dist\electron.exe" (
 )
 
 echo 正在启动 Electron 应用...
-echo 启动后请在主界面点击「通讯协议生成」按钮。
+echo 启动后请在主界面选择需要的功能。
 echo.
 call npm start
 
