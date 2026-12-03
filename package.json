@@ -1,7 +1,8 @@
 {
-  "name": "ue-config-generator",
+  "name": "UnrealTool",
+  "productName": "UnrealTool",
   "version": "1.0.0",
-  "description": "XLSX -> UE C++ Config.h + JSON",
+  "description": "Unreal脚本：XLSX 配置生成、通讯协议生成、功能模块生成",
   "main": "main.js",
   "scripts": {
     "start": "electron-forge start",

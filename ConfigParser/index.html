@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配置生成 - Unreal脚本</title>
+    <link rel="stylesheet" href="ConfigParser.css">
+    <script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <button id="btnBackHome" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">配置生成</span>
+        </div>
+        <div class="header-right">
+            <button id="btnFormatHelp" class="btn btn-ghost">格式说明</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+        <!-- Output Config -->
+        <section class="config-section">
+            <div class="config-row">
+                <label class="config-label">Config.h 路径:</label>
+                <input id="headerDirDisplay" class="config-input" type="text" placeholder="例如 D:/CatWorld/Client/Source/CatWorld/Config">
+                <button id="btnSelectHeaderDir" class="btn btn-primary btn-sm">选择目录</button>
+            </div>
+            <p class="config-note">JSON 路径无需配置：工具会从 xlsx 所在文件夹<strong></strong>逐级向上遍历真实磁盘</strong>查找 <strong>globalConfig.json</strong>，按其中的 <strong>origin/project/lan</strong> 自动创建目录，并在其后追加 <strong>globalConfig.json 到 xlsx 的相对路径</strong>（镜像源目录结构）后写入。</p>
+        </section>
+
+        <!-- Drop Zone -->
+        <section class="dropzone-section">
+            <div id="dropzone" class="dropzone">
+                <div class="dropzone-content">
+                    <svg class="dropzone-icon" viewBox="0 0 24 24" width="48" height="48">
+                        <path fill="currentColor" d="M19 9.5h-4V3.5H9v6H5l7 7 7-7zm-14 9v2h14v-2H5z"/>
+                    </svg>
+                    <p class="dropzone-text">拖放项目文件夹 / .xlsx 文件到此处</p>
+                    <p class="dropzone-hint">支持单个 xlsx 文件——Electron 会从其位置逐级向上遍历磁盘查找 globalConfig.json</p>
+                    <div class="dropzone-actions">
+                        <button id="btnPickFiles" type="button" class="btn btn-secondary btn-sm">选择文件</button>
+                        <button id="btnPickFolder" type="button" class="btn btn-primary btn-sm">选择文件夹</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- File List -->
+        <section class="filelist-section" id="filelistSection" style="display:none;">
+            <div class="section-header">
+                <span class="section-title">文件列表</span>
+                <div class="section-actions">
+                    <button id="btnClearList" class="btn btn-ghost btn-sm">清空</button>
+                    <button id="btnGenerate" class="btn btn-primary">全部生成</button>
+                </div>
+            </div>
+            <div class="filelist-container">
+                <table class="filelist-table">
+                    <thead>
+                        <tr>
+                            <th style="width:40px;">#</th>
+                            <th>文件名</th>
+                            <th>字段数</th>
+                            <th>数据行</th>
+                            <th>状态</th>
+                            <th style="width:80px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="filelistBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Log Console -->
+        <section class="log-section">
+            <div class="section-header">
+                <span class="section-title">日志</span>
+                <button id="btnClearLog" class="btn btn-ghost btn-sm">清空日志</button>
+            </div>
+            <div id="logConsole" class="log-console"></div>
+        </section>
+
+        <!-- Format Help (collapsible) -->
+        <section id="formatHelp" class="format-help" style="display:none;">
+            <div class="format-help-content">
+                <h3>XLSX 表格格式说明</h3>
+                <table class="format-table">
+                    <thead>
+                        <tr>
+                            <th>行号</th>
+                            <th>列范围</th>
+                            <th>内容</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>第1行</td>
+                            <td>B - Z+</td>
+                            <td>标记位</td>
+                            <td>值为 1 表示该列字段需要生成</td>
+                        </tr>
+                        <tr>
+                            <td>第4行</td>
+                            <td>B - Z+</td>
+                            <td>字段类型</td>
+                            <td>C++ 类型名，如 int32, FString, bool, FVector 等</td>
+                        </tr>
+                        <tr>
+                            <td>第5行</td>
+                            <td>B - Z+</td>
+                            <td>字段描述</td>
+                            <td>生成到 UPROPERTY 上方的注释中</td>
+                        </tr>
+                        <tr>
+                            <td>第6行</td>
+                            <td>B - Z+</td>
+                            <td>字段名称</td>
+                            <td>C++ 变量名，同时也是 JSON 的 Key</td>
+                        </tr>
+                        <tr>
+                            <td>第7行+</td>
+                            <td>B - Z+</td>
+                            <td>数据行</td>
+                            <td>每行生成一个 JSON 对象</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <h3>基本类型默认值</h3>
+                <table class="format-table">
+                    <thead>
+                        <tr><th>类型</th><th>C++ 类型 / 默认值</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>int8 / int16 / int32 / int64</td><td>0</td></tr>
+                        <tr><td>uint8 / uint16 / uint32 / uint64</td><td>0</td></tr>
+                        <tr><td>float</td><td>0.0f</td></tr>
+                        <tr><td>double</td><td>0.0</td></tr>
+                        <tr><td>bool</td><td>false</td></tr>
+                        <tr><td>FString</td><td>TEXT("")</td></tr>
+                        <tr><td>FName</td><td>NAME_None</td></tr>
+                        <tr><td>FText</td><td>FText::GetEmpty()</td></tr>
+                        <tr><td>ArrayString</td><td>TArray&lt;FString&gt;（无默认值；表格值用 | 分隔，如 A|B|C）</td></tr>
+                        <tr><td>ArrayDouble</td><td>TArray&lt;double&gt;（无默认值；表格值用 | 分隔，如 1.5|2.0|3）</td></tr>
+                        <tr><td>其他类型（如 FVector）</td><td>无默认值（不生成 = 部分）</td></tr>
+                    </tbody>
+                </table>
+                <h3>globalConfig.json 全局配置</h3>
+                <p>生成前会从每个 xlsx 所在文件夹开始，<strong></strong>逐级向上遍历真实磁盘</strong>查找 <strong>globalConfig.json</strong>；找不到则该文件禁止生成。文件格式：</p>
+<pre class="format-code">{
+    "project": "CatWorld",
+    "origin": "//192.168.9.26",
+    "lan": "cn"
+}</pre>
+                <p>JSON 数据文件输出到 <strong>origin/project/lan</strong> 拼接目录，并在其后追加 <strong>globalConfig.json 到 xlsx 的相对路径</strong>（镜像源目录结构）。例如 globalConfig 位于 <code>D:\CatWorld\globalConfig.json</code>，xlsx 位于 <code>D:\CatWorld\Tables\Items\Item.xlsx</code>，则 Item.json 输出到 <strong>origin\project\lan\Tables\Items\Item.json</strong>。目录不存在会自动创建（Electron 直接读写磁盘，无需授权弹窗）。</p>
+                <h3>输出文件</h3>
+                <ul>
+                    <li><strong>XXXConfig.h</strong> - 写入“Config.h 路径”所选目录（同名文件的手写区域内容保留，其余重新生成）</li>
+                    <li><strong>XXX.json</strong> - 写入 origin/project/lan/&lt;相对路径&gt; 目录；Value 为 null 的字段（如空的非基本类型）对应 Key 不生成</li>
+                </ul>
+                <p class="format-note">手写内容保留区域：/*-*begin $area*-*/ 和 /*-*end $area*-*/ 之间的内容在重新生成时会保留</p>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="ConfigParser.js"></script>
+</body>
+</html>

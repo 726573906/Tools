@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UnrealTool</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            background: #1e1e2e; color: #e6e6e6;
+            font-family: "Microsoft YaHei", Consolas, sans-serif;
+        }
+        .wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
+        .panel { max-width: 720px; padding: 40px; text-align: center; }
+        .title { font-size: 24px; margin-bottom: 16px; }
+        .title.error { color: #f44336; }
+        .desc { display: none; font-size: 14px; line-height: 1.8; color: #9cdcfe; word-break: break-all; white-space: pre-wrap; }
+        .spin {
+            width: 36px; height: 36px; margin: 0 auto 20px;
+            border: 3px solid #444; border-top-color: #4fc1ff;
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="panel">
+            <div class="spin" id="spin"></div>
+            <div class="title" id="title">加载中</div>
+            <div class="desc" id="desc"></div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var spin = document.getElementById('spin');
+            var title = document.getElementById('title');
+            var desc = document.getElementById('desc');
+
+            function showError(msg) {
+                spin.style.display = 'none';
+                title.textContent = '无法加载远程应用';
+                title.className = 'title error';
+                desc.style.display = 'block';
+                desc.textContent = msg;
+            }
+
+            if (!window.unrealToolApi) {
+                showError('当前环境不支持配置读取，请在 Electron 中运行。');
+                return;
+            }
+
+            window.unrealToolApi.getConfig().then(function (config) {
+                var url = config && config.remoteUrl;
+                if (!url) {
+                    showError('未配置远程地址。请修改 config.json 的 remoteUrl 字段后重启应用。');
+                    return;
+                }
+                if (config.lastError) {
+                    showError('加载失败：' + config.lastError + '。请检查 Nginx 服务是否启动，或修正 config.json 中的 remoteUrl。');
+                }
+            }).catch(function (e) {
+                showError('读取配置失败：' + (e && e.message ? e.message : e));
+            });
+        })();
+    </script>
+</body>
+</html>

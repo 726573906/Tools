@@ -55,7 +55,7 @@ if errorlevel 1 (
     echo ============================================
     echo   打包成功
     echo ============================================
-    echo 免安装版: release\ue-config-generator-win32-x64\ue-config-generator.exe
+    echo 免安装版: release\UnrealTool-win32-x64\UnrealTool.exe
     echo 安装程序: release\make\squirrel.windows\x64\
 )
 echo.

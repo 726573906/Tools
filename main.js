@@ -42,7 +42,7 @@ function createWindow() {
     });
 
     mainWindow.setMenuBarVisibility(false);
-    mainWindow.loadFile('home.html');
+    mainWindow.loadFile('index.html');
     // 调试时按 Ctrl+Shift+I 打开 DevTools
 
     mainWindow.on('closed', function () {
@@ -69,13 +69,13 @@ ipcMain.handle('module:openModuleTemplate', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'ModuleTemplate', 'index.html'));
 });
 ipcMain.handle('module:openHome', function () {
-    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'home.html'));
-});
-ipcMain.handle('module:openConfigGenerator', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
 });
+ipcMain.handle('module:openConfigGenerator', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'ConfigParser', 'index.html'));
+});
 ipcMain.handle('module:openMain', function () {
-    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'home.html'));
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
 });
 
 // ===== path 操作 =====
