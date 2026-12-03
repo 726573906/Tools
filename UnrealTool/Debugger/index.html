@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>调试 - Unreal脚本</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <header class="app-header">
+        <div class="header-left">
+            <button id="btnBackHome" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">调试</span>
+        </div>
+        <div class="header-right">
+            <button id="btnClearBreakpoints" class="btn btn-ghost btn-sm">清空断点</button>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <aside class="file-panel">
+            <div class="panel-title">源码文件</div>
+            <div id="fileList" class="file-list"></div>
+        </aside>
+
+        <section class="code-panel">
+            <div class="panel-title" id="currentFile">未选择文件</div>
+            <div id="codeView" class="code-view"></div>
+        </section>
+
+        <aside class="breakpoint-panel">
+            <div class="panel-title">断点列表</div>
+            <div id="breakpointList" class="breakpoint-list"></div>
+        </aside>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

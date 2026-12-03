@@ -27,6 +27,7 @@ const MAX_ENTRIES = 20000;
 const GLOBAL_CONFIG_NAME = 'globalConfig.json';
 
 let mainWindow = null;
+let debugWindow = null;
 
 function createWindow() {
     mainWindow = new BrowserWindow({
@@ -47,6 +48,30 @@ function createWindow() {
 
     mainWindow.on('closed', function () {
         mainWindow = null;
+    });
+}
+
+function openDebugWindow() {
+    if (debugWindow && !debugWindow.isDestroyed()) {
+        debugWindow.focus();
+        return;
+    }
+
+    debugWindow = new BrowserWindow({
+        width: 1200,
+        height: 820,
+        backgroundColor: '#1e1e2e',
+        title: '调试',
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            preload: path.join(__dirname, 'preload.js')
+        }
+    });
+    debugWindow.setMenuBarVisibility(false);
+    debugWindow.loadFile(path.join(__dirname, 'Debugger', 'index.html'));
+    debugWindow.on('closed', function () {
+        debugWindow = null;
     });
 }
 
@@ -74,8 +99,34 @@ ipcMain.handle('module:openHome', function () {
 ipcMain.handle('module:openConfigGenerator', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'ConfigParser', 'index.html'));
 });
+ipcMain.handle('module:openDebugger', function () {
+    openDebugWindow();
+});
 ipcMain.handle('module:openMain', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
+});
+
+// ===== 调试模块：源码白名单，禁止任意路径读取 =====
+const DEBUG_SOURCE_FILES = [
+    'main.js', 'preload.js', 'index.html', 'index.js', 'home.css',
+    'globalConfig.json',
+    'ConfigParser/index.html', 'ConfigParser/ConfigParser.js', 'ConfigParser/ConfigParser.css',
+    'ModuleTemplate/index.html', 'ModuleTemplate/app.js', 'ModuleTemplate/core.js', 'ModuleTemplate/ipc.js', 'ModuleTemplate/style.css',
+    'NetProtoGen/index.html', 'NetProtoGen/app.js', 'NetProtoGen/core.js', 'NetProtoGen/ipc.js', 'NetProtoGen/config.js', 'NetProtoGen/style.css',
+    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css'
+];
+
+function isDebugSourceFile(relative) {
+    return DEBUG_SOURCE_FILES.indexOf(String(relative || '').replace(/\\/g, '/')) !== -1;
+}
+
+ipcMain.handle('debugger:listFiles', function () {
+    return DEBUG_SOURCE_FILES.slice();
+});
+
+ipcMain.handle('debugger:readFile', async function (event, relative) {
+    if (!isDebugSourceFile(relative)) throw new Error('不允许读取该文件：' + relative);
+    return await fsp.readFile(path.join(__dirname, relative), 'utf8');
 });
 
 // ===== path 操作 =====

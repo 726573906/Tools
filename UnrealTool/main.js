@@ -16,6 +16,7 @@ const fsp = fs.promises;
 const core = require('./bridge-core');
 
 let mainWindow = null;
+let debugWindow = null;
 let lastLoadError = '';
 let remoteAppUrl = '';
 
@@ -36,6 +37,13 @@ const PRUNE_DIRS = {
     'binaries': 1, 'intermediate': 1, 'saved': 1, 'deriveddatacache': 1,
     'build': 1, '__pycache__': 1, '.trae': 1
 };
+
+// 客户端调试页只能查看 UnrealTool 自身源码，不暴露外部模块目录
+const DEBUG_SOURCE_FILES = [
+    'index.html', 'main.js', 'preload.js', 'bridge-core.js',
+    'config.json', 'forge.config.js', 'package.json',
+    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css'
+];
 
 function getConfigPath() {
     if (app.isPackaged) {
@@ -75,7 +83,8 @@ function resolveRemotePage(target) {
         home: 'index.html',
         configGenerator: 'ConfigParser/index.html',
         netProtoGen: 'NetProtoGen/index.html',
-        moduleTemplate: 'ModuleTemplate/index.html'
+        moduleTemplate: 'ModuleTemplate/index.html',
+        debugger: 'Debugger/index.html'
     };
     var relative = pages[target];
     return relative ? base + relative : '';
@@ -423,6 +432,37 @@ function createWindow() {
     mainWindow.on('closed', function () { mainWindow = null; });
 }
 
+function openDebugWindow() {
+    if (debugWindow && !debugWindow.isDestroyed()) {
+        debugWindow.focus();
+        return;
+    }
+
+    var localDebugger = path.join(__dirname, 'Debugger', 'index.html');
+    var url = fs.existsSync(localDebugger) ? localDebugger : (resolveRemotePage('debugger') || localDebugger);
+
+    debugWindow = new BrowserWindow({
+        width: 1200,
+        height: 820,
+        backgroundColor: '#1e1e2e',
+        title: '调试',
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            preload: path.join(__dirname, 'preload.js')
+        }
+    });
+    debugWindow.setMenuBarVisibility(false);
+
+    if (/^https?:\/\//i.test(url) || /^file:\/\//i.test(url)) {
+        debugWindow.loadURL(url);
+    } else {
+        debugWindow.loadFile(url);
+    }
+
+    debugWindow.on('closed', function () { debugWindow = null; });
+}
+
 app.whenReady().then(function () {
     loadGrantedPaths();
     createWindow();
@@ -438,6 +478,19 @@ app.on('window-all-closed', function () {
 // ===== 受控 IPC：远程页面只能调用下面白名单能力 =====
 ipcMain.handle('unrealtool:getConfig', function () {
     return readConfig();
+});
+
+// 调试模块：仅允许查看客户端自身源码
+ipcMain.handle('debugger:listFiles', function () {
+    return DEBUG_SOURCE_FILES.slice();
+});
+
+ipcMain.handle('debugger:readFile', async function (event, relative) {
+    var key = String(relative || '').replace(/\\/g, '/');
+    if (DEBUG_SOURCE_FILES.indexOf(key) === -1) {
+        throw new Error('不允许读取该文件：' + relative);
+    }
+    return await fsp.readFile(path.join(__dirname, key), 'utf8');
 });
 
 // uefs 的 path 方法也统一走 IPC，执行端只在主进程
@@ -485,6 +538,11 @@ ipcMain.handle('unrealtool:navigate', function (event, target) {
     if (!url) throw new Error('未配置远程地址或未知页面：' + target);
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(url);
     return url;
+});
+
+ipcMain.handle('unrealtool:openDebugger', function () {
+    openDebugWindow();
+    return true;
 });
 
 ipcMain.handle('unrealtool:openExternal', async function (event, url) {

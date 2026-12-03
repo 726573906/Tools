@@ -20,4 +20,5 @@
     bind('btnConfig', function () { open('openConfigGenerator', '配置生成'); });
     bind('btnNetProto', function () { open('openNetProtoGen', '通讯协议生成'); });
     bind('btnModuleTemplate', function () { open('openModuleTemplate', '功能模块生成'); });
+    bind('btnDebugger', function () { open('openDebugger', '调试'); });
 })();

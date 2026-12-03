@@ -1,0 +1,34 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #1e1e2e; color: #d4d4d4; font-family: "Microsoft YaHei", Consolas, sans-serif; }
+#app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+
+.app-header { height: 48px; flex: 0 0 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #252526; border-bottom: 1px solid #333; }
+.header-left, .header-right { display: flex; align-items: center; gap: 12px; }
+.logo { font-size: 16px; font-weight: 600; }
+
+.btn { border: 1px solid #3c3c3c; background: #2d2d30; color: #d4d4d4; border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.btn:hover { background: #3e3e42; }
+.btn-sm { padding: 4px 8px; }
+.btn-ghost { background: transparent; }
+
+.app-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 1fr 240px; }
+.file-panel, .breakpoint-panel { background: #252526; border-right: 1px solid #333; min-height: 0; display: flex; flex-direction: column; }
+.breakpoint-panel { border-right: none; border-left: 1px solid #333; }
+.panel-title { padding: 10px 12px; font-size: 13px; font-weight: 600; color: #9cdcfe; background: #2d2d30; border-bottom: 1px solid #333; }
+
+.file-list, .breakpoint-list { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+.file-item { padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-item:hover { background: #2a2d2e; }
+.file-item.active { background: #094771; color: #fff; }
+
+.code-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #1e1e2e; }
+.code-view { flex: 1; min-height: 0; overflow: auto; font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 20px; }
+.code-line { display: flex; min-width: max-content; }
+.line-number { width: 56px; flex: 0 0 56px; text-align: right; padding-right: 10px; color: #6e7681; user-select: none; cursor: pointer; border-right: 1px solid #2d2d30; }
+.line-number:hover { color: #d4d4d4; background: #2a2d2e; }
+.line-number.breakpoint { color: #f48771; font-weight: 700; }
+.line-code { padding-left: 12px; padding-right: 24px; white-space: pre; }
+
+.breakpoint-item { padding: 6px 12px; font-size: 12px; border-bottom: 1px solid #2d2d30; cursor: pointer; }
+.breakpoint-item:hover { background: #2a2d2e; }
+.empty-tip { padding: 12px; color: #808080; font-size: 12px; line-height: 1.6; }

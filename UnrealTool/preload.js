@@ -49,6 +49,7 @@ function onModuleLog(callback) {
 contextBridge.exposeInMainWorld('unrealToolApi', {
     getConfig: function () { return invoke('unrealtool:getConfig'); },
     navigate: navigate,
+    openDebugger: function () { return invoke('unrealtool:openDebugger'); },
 
     // 打开链接
     openExternal: openExternal,
@@ -100,7 +101,14 @@ contextBridge.exposeInMainWorld('nav', {
     openHome: function () { return navigate('home'); },
     openConfigGenerator: function () { return navigate('configGenerator'); },
     openNetProtoGen: function () { return navigate('netProtoGen'); },
-    openModuleTemplate: function () { return navigate('moduleTemplate'); }
+    openModuleTemplate: function () { return navigate('moduleTemplate'); },
+    openDebugger: function () { return invoke('unrealtool:openDebugger'); }
+});
+
+// 调试模块
+contextBridge.exposeInMainWorld('debuggerApi', {
+    listFiles: function () { return invoke('debugger:listFiles'); },
+    readFile: function (relative) { return invoke('debugger:readFile', relative); }
 });
 
 // NetProtoGen 通讯协议生成模块

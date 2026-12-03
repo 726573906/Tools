@@ -46,7 +46,14 @@ contextBridge.exposeInMainWorld('nav', {
     openHome: function () { return ipcRenderer.invoke('module:openHome'); },
     openConfigGenerator: function () { return ipcRenderer.invoke('module:openConfigGenerator'); },
     openNetProtoGen: function () { return ipcRenderer.invoke('module:openNetProtoGen'); },
-    openModuleTemplate: function () { return ipcRenderer.invoke('module:openModuleTemplate'); }
+    openModuleTemplate: function () { return ipcRenderer.invoke('module:openModuleTemplate'); },
+    openDebugger: function () { return ipcRenderer.invoke('module:openDebugger'); }
+});
+
+// 调试模块
+contextBridge.exposeInMainWorld('debuggerApi', {
+    listFiles: function () { return ipcRenderer.invoke('debugger:listFiles'); },
+    readFile: function (relative) { return ipcRenderer.invoke('debugger:readFile', relative); }
 });
 
 // ModuleTemplate 功能模块代码生成模块
