@@ -1,9 +1,10 @@
-# UE Config Generator / 通讯协议生成工具
+# Unreal脚本
 
-基于 Electron 的桌面工具，包含两个功能：
+基于 Electron 的 UE 开发辅助桌面工具，包含三个功能：
 
-- **XLSX 配置生成**：XLSX 表格 → UE C++ `Config.h` + JSON
+- **配置生成**：XLSX 表格 → UE C++ `Config.h` + JSON
 - **通讯协议生成**：从 GitLab Wiki 拉取 proto，生成 UE C++ 网络协议文件
+- **功能模块生成**：根据 Service.h / Cfgs 配置，生成 Subsystem + DataAsset 代码
 
 ## 环境要求
 
@@ -51,10 +52,13 @@ node node_modules/electron/install.js
 npm start
 ```
 
-启动后：
+启动后进入主界面，顶部从左到右三个导航按钮：
 
-- 默认进入 XLSX 配置生成界面
-- 点击右上角「通讯协议生成」进入协议生成模块
+- **配置生成**
+- **通讯协议生成**
+- **功能模块生成**
+
+进入任意功能后，点击左上角「返回」回到主界面。
 
 ## 打包
 
@@ -62,6 +66,18 @@ npm start
 npx electron-forge import
 npm run make
 ```
+
+## 配置生成
+
+主功能文件为 `index.html` / `app.js` / `style.css`。
+
+使用步骤：
+
+1. 填写或选择 Config.h 路径（路径会自动保存到本地）
+2. 拖入 `.xlsx` 文件或包含 xlsx 的文件夹
+3. 点击「全部生成」
+
+工具会从 xlsx 所在目录逐级向上查找 `globalConfig.json`，按其 `origin/project/lan` 与相对路径生成 JSON；Config.h 写入所选目录（已有文件的手写区域保留）。
 
 ## 通讯协议生成模块
 
@@ -82,6 +98,27 @@ npm run make
 - `<项目路径>/<cpath>/msgs/XXX.h` — 每个 message 一个结构体
 - `<项目路径>/<cpath>/<service>.h/.cpp` — 网络代理类
 - `<项目路径>/NetCMDs.h` — 指令号表（已存在则增量更新）
+
+已有文件中的 `/*-*begin $area*-*/ ... /*-*end $area*-*/` 手写区域会被保留。
+
+## 功能模块生成模块
+
+模块代码位于 `ModuleTemplate/`。
+
+使用步骤：
+
+1. 填写功能名称（如 `NPCWishItem`）
+2. 填写命名空间（如 `XXX_API`，留空则从功能路径推断模块名）
+3. 填写功能路径，即直接指向功能目录（如 `E:/wallan2023/cat/catworld2/Source/CatWorld/Modules/NPCWishItem`）
+4. 点击「生成模块代码」
+
+工具会：
+
+- 创建 `Cfgs/`、`Datas/`、`msgs/` 目录（已存在则跳过）
+- 读取 `<功能名称>Service.h` 中的 `UFUNCTION(BlueprintCallable)` 方法，生成 `Req` 方法
+- 读取 `UPROPERTY(BlueprintAssignable)` 事件，生成 `Initialize`/`Deinitialize` 绑定、回调与委托
+- 读取 `Cfgs/*.h` 中继承 `FTableRowBase` 且以 `Config` 结尾的文件，生成 `UDataTable*` 配置变量
+- 生成 `<功能名称>Subsystem.h/.cpp` 与 `Datas/<功能名称>DataAsset.h/.cpp`
 
 已有文件中的 `/*-*begin $area*-*/ ... /*-*end $area*-*/` 手写区域会被保留。
 

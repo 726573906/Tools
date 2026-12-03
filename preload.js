@@ -40,3 +40,21 @@ contextBridge.exposeInMainWorld('netproto', {
         ipcRenderer.on('netproto:log', function (event, message) { callback(message); });
     }
 });
+
+// 统一导航
+contextBridge.exposeInMainWorld('nav', {
+    openHome: function () { return ipcRenderer.invoke('module:openHome'); },
+    openConfigGenerator: function () { return ipcRenderer.invoke('module:openConfigGenerator'); },
+    openNetProtoGen: function () { return ipcRenderer.invoke('module:openNetProtoGen'); },
+    openModuleTemplate: function () { return ipcRenderer.invoke('module:openModuleTemplate'); }
+});
+
+// ModuleTemplate 功能模块代码生成模块
+contextBridge.exposeInMainWorld('moduleTemplate', {
+    generate: function (options) { return ipcRenderer.invoke('moduletemplate:generate', options); },
+    openModuleTemplate: function () { return ipcRenderer.invoke('module:openModuleTemplate'); },
+    openMain: function () { return ipcRenderer.invoke('module:openMain'); },
+    onLog: function (callback) {
+        ipcRenderer.on('moduletemplate:log', function (event, message) { callback(message); });
+    }
+});

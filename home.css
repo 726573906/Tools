@@ -1,0 +1,88 @@
+/* Unreal脚本 主导航界面 */
+:root {
+    --bg-primary: #1e1e2e;
+    --bg-secondary: #252535;
+    --bg-tertiary: #2d2d40;
+    --bg-hover: #353550;
+    --bg-input: #1a1a2a;
+    --border-color: #3d3d55;
+    --text-primary: #e0e0e8;
+    --text-secondary: #a0a0b8;
+    --text-muted: #606078;
+    --accent: #c9a227;
+    --accent-hover: #d4af37;
+    --accent-soft: rgba(201, 162, 39, 0.15);
+    --radius: 8px;
+    --radius-sm: 4px;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    overflow: hidden;
+}
+
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+.app-header {
+    display: flex; align-items: center;
+    padding: 0 24px; height: 56px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+.logo { font-size: 18px; font-weight: 600; color: var(--accent); letter-spacing: 1px; }
+
+.app-main { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+/* 顶部导航：从左到右 */
+.nav-bar {
+    display: flex;
+    gap: 12px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+}
+.nav-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 20px;
+    font-size: 14px; font-family: var(--font-sans);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.nav-btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+.nav-btn:active { transform: translateY(1px); }
+.nav-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px;
+    font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: var(--radius-sm);
+}
+.nav-text { font-weight: 500; }
+
+/* 欢迎区 */
+.welcome-section { padding: 40px 0; }
+.welcome-title { font-size: 28px; color: var(--text-primary); margin-bottom: 8px; }
+.welcome-subtitle { font-size: 14px; color: var(--text-secondary); margin-bottom: 32px; }
+
+.feature-list { display: flex; gap: 16px; flex-wrap: wrap; }
+.feature-card {
+    flex: 1; min-width: 240px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 20px;
+}
+.feature-card h3 { font-size: 15px; color: var(--accent); margin-bottom: 10px; }
+.feature-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }

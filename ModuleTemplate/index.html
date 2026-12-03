@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>功能模块生成 - Unreal脚本</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <header class="app-header">
+        <div class="header-left">
+            <button id="btnBack" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">功能模块生成</span>
+            <span class="version">UE C++ Module</span>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <section class="config-section">
+            <div class="section-header">
+                <span class="section-title">生成参数</span>
+                <span class="section-hint">参数会保存在本地，下次打开自动填充</span>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">功能名称:</label>
+                <input id="inputFeatureName" class="config-input config-input-short" type="text" placeholder="例如 NPCWishItem">
+                <span class="config-tip">所有 XXX 将替换为该名称</span>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">命名空间:</label>
+                <input id="inputNamespace" class="config-input config-input-short" type="text" placeholder="例如 XXX_API">
+                <span class="config-tip">用于类声明前的导出宏，留空则从路径推断</span>
+            </div>
+
+            <div class="config-row">
+                <label class="config-label">功能路径:</label>
+                <input id="inputFeaturePath" class="config-input" type="text" placeholder="例如 E:/wallan2023/cat/catworld2/Source/CatWorld/Modules/NPCWishItem">
+                <button id="btnPickPath" class="btn btn-primary btn-sm">选择目录</button>
+            </div>
+
+            <div class="config-actions">
+                <button id="btnGenerate" class="btn btn-primary">生成模块代码</button>
+                <span id="statusText" class="status-text"></span>
+            </div>
+        </section>
+
+        <section class="help-section">
+            <div class="section-header"><span class="section-title">生成内容</span></div>
+            <pre class="format-code">&lt;功能路径&gt;/
+├── Cfgs/                          （读取已有配置头文件）
+├── Datas/
+│   ├── &lt;功能名称&gt;DataAsset.h/.cpp
+├── msgs/
+├── &lt;功能名称&gt;Subsystem.h/.cpp
+└── &lt;功能名称&gt;Service.h           （读取已有 Service，解析方法与事件）</pre>
+            <p class="help-note">
+                从 <code>&lt;功能名称&gt;Service.h</code> 读取所有 <code>UFUNCTION(BlueprintCallable)</code> 方法生成 Req 方法，
+                读取所有 <code>UPROPERTY(BlueprintAssignable)</code> 事件生成绑定、回调与委托。
+                从 <code>Cfgs/*.h</code> 中筛选继承 <code>FTableRowBase</code> 且以 <code>Config</code> 结尾的文件，生成 DataTable 配置变量。
+                已有文件中的 <code>/*-*begin $area*-*/ ... /*-*end $area*-*/</code> 手写区域会被保留。
+            </p>
+        </section>
+
+        <section class="log-section">
+            <div class="section-header">
+                <span class="section-title">日志</span>
+                <button id="btnClearLog" class="btn btn-ghost btn-sm">清空日志</button>
+            </div>
+            <div id="logConsole" class="log-console"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

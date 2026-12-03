@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UE Config Generator - XLSX to C++</title>
+    <title>配置生成 - Unreal脚本</title>
     <link rel="stylesheet" href="style.css">
     <script src="node_modules/xlsx/dist/xlsx.full.min.js"></script>
 </head>
@@ -12,11 +12,10 @@
     <!-- Header -->
     <header class="app-header">
         <div class="header-left">
-            <span class="logo">UE Config Generator</span>
-            <span class="version">v1.0</span>
+            <button id="btnBackHome" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">配置生成</span>
         </div>
         <div class="header-right">
-            <button id="btnOpenNetProtoGen" class="btn btn-ghost">通讯协议生成</button>
             <button id="btnFormatHelp" class="btn btn-ghost">格式说明</button>
         </div>
     </header>
@@ -27,7 +26,7 @@
         <section class="config-section">
             <div class="config-row">
                 <label class="config-label">Config.h 路径:</label>
-                <span id="headerDirDisplay" class="config-value">未选择</span>
+                <input id="headerDirDisplay" class="config-input" type="text" placeholder="例如 D:/CatWorld/Client/Source/CatWorld/Config">
                 <button id="btnSelectHeaderDir" class="btn btn-primary btn-sm">选择目录</button>
             </div>
             <p class="config-note">JSON 路径无需配置：工具会从 xlsx 所在文件夹<strong></strong>逐级向上遍历真实磁盘</strong>查找 <strong>globalConfig.json</strong>，按其中的 <strong>origin/project/lan</strong> 自动创建目录，并在其后追加 <strong>globalConfig.json 到 xlsx 的相对路径</strong>（镜像源目录结构）后写入。</p>

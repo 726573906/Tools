@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unreal脚本</title>
+    <link rel="stylesheet" href="home.css">
+</head>
+<body>
+<div id="app">
+    <header class="app-header">
+        <div class="header-left">
+            <span class="logo">Unreal脚本</span>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <nav class="nav-bar">
+            <button id="btnConfig" class="nav-btn">
+                <span class="nav-icon">CFG</span>
+                <span class="nav-text">配置生成</span>
+            </button>
+            <button id="btnNetProto" class="nav-btn">
+                <span class="nav-icon">NET</span>
+                <span class="nav-text">通讯协议生成</span>
+            </button>
+            <button id="btnModuleTemplate" class="nav-btn">
+                <span class="nav-icon">MOD</span>
+                <span class="nav-text">功能模块生成</span>
+            </button>
+        </nav>
+
+        <section class="welcome-section">
+            <h1 class="welcome-title">Unreal脚本</h1>
+            <p class="welcome-subtitle">请选择上方功能开始使用</p>
+            <div class="feature-list">
+                <div class="feature-card">
+                    <h3>配置生成</h3>
+                    <p>XLSX 表格 → UE C++ Config.h + JSON</p>
+                </div>
+                <div class="feature-card">
+                    <h3>通讯协议生成</h3>
+                    <p>GitLab Wiki proto → 网络协议 C++ 文件</p>
+                </div>
+                <div class="feature-card">
+                    <h3>功能模块生成</h3>
+                    <p>Service/Cfgs → Subsystem + DataAsset</p>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="home.js"></script>
+</body>
+</html>

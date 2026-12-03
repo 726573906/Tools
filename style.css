@@ -179,6 +179,23 @@ html, body {
     white-space: nowrap;
 }
 
+.config-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 13px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+}
+
+.config-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
 .config-value {
     flex: 1;
     font-size: 13px;

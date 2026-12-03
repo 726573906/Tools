@@ -13,6 +13,10 @@ const fsp = require('fs').promises;
 const netProtoGen = require('./NetProtoGen/ipc');
 netProtoGen.register(ipcMain);
 
+// ModuleTemplate 功能模块代码生成模块（独立文件夹）
+const moduleTemplate = require('./ModuleTemplate/ipc');
+moduleTemplate.register(ipcMain);
+
 // 索引目录树时跳过的重型/无关目录
 const PRUNE_DIRS = {
     '.git': 1, '.svn': 1, '.vs': 1, '.idea': 1, 'node_modules': 1,
@@ -38,7 +42,7 @@ function createWindow() {
     });
 
     mainWindow.setMenuBarVisibility(false);
-    mainWindow.loadFile('index.html');
+    mainWindow.loadFile('home.html');
     // 调试时按 Ctrl+Shift+I 打开 DevTools
 
     mainWindow.on('closed', function () {
@@ -61,8 +65,17 @@ app.on('window-all-closed', function () {
 ipcMain.handle('module:openNetProtoGen', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'NetProtoGen', 'index.html'));
 });
-ipcMain.handle('module:openMain', function () {
+ipcMain.handle('module:openModuleTemplate', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'ModuleTemplate', 'index.html'));
+});
+ipcMain.handle('module:openHome', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'home.html'));
+});
+ipcMain.handle('module:openConfigGenerator', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
+});
+ipcMain.handle('module:openMain', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'home.html'));
 });
 
 // ===== path 操作 =====

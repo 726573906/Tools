@@ -607,12 +607,35 @@
     }
 
     // ===== UI: Header Directory Selection =====
+    var HEADER_DIR_STORAGE_KEY = 'UEConfigGenerator.headerDir.v1';
+
+    function setHeaderDir(value, save) {
+        headerDirPath = String(value || '').trim() || null;
+        document.getElementById('headerDirDisplay').value = headerDirPath || '';
+        if (save !== false) {
+            try {
+                if (headerDirPath) localStorage.setItem(HEADER_DIR_STORAGE_KEY, headerDirPath);
+                else localStorage.removeItem(HEADER_DIR_STORAGE_KEY);
+            } catch (e) {
+                console.warn('保存 Config.h 路径失败：', e);
+            }
+        }
+    }
+
+    function loadHeaderDir() {
+        try {
+            var saved = localStorage.getItem(HEADER_DIR_STORAGE_KEY);
+            if (saved) setHeaderDir(saved, false);
+        } catch (e) {
+            console.warn('读取 Config.h 路径失败：', e);
+        }
+    }
+
     async function selectHeaderDirectory() {
         try {
             var dirPath = await window.uefs.pickDirectory();
             if (!dirPath) return;  // 用户取消
-            headerDirPath = dirPath;
-            document.getElementById('headerDirDisplay').textContent = normalizeDisplayPath(dirPath) + '/';
+            setHeaderDir(dirPath);
             log('已选择Config.h输出目录: ' + normalizeDisplayPath(dirPath), 'info');
         } catch (e) {
             log('选择目录失败: ' + e.message, 'error');
@@ -724,14 +747,18 @@
         setupDragDrop();
         setupFormatHelp();
 
-        document.getElementById('btnOpenNetProtoGen').addEventListener('click', function () {
-            if (window.netproto && window.netproto.openNetProtoGen) {
-                window.netproto.openNetProtoGen();
+        document.getElementById('btnBackHome').addEventListener('click', function () {
+            if (window.nav && window.nav.openHome) {
+                window.nav.openHome();
             } else {
-                log('当前环境不支持打开协议生成模块', 'error');
+                log('当前环境不支持返回主界面', 'error');
             }
         });
         document.getElementById('btnSelectHeaderDir').addEventListener('click', selectHeaderDirectory);
+        document.getElementById('headerDirDisplay').addEventListener('input', function (e) {
+            setHeaderDir(e.target.value);
+        });
+        loadHeaderDir();
         document.getElementById('btnGenerate').addEventListener('click', generateAll);
         document.getElementById('btnClearList').addEventListener('click', function () {
             pendingFiles = [];
@@ -743,12 +770,12 @@
         });
 
         if (!hasUefs) {
-            document.getElementById('headerDirDisplay').textContent = '请在 Electron 中运行';
+            document.getElementById('headerDirDisplay').value = '请在 Electron 中运行';
             log('未检测到 window.uefs，请使用 npm start 通过 Electron 启动本工具', 'error');
             return;
         }
 
-        log('UE Config Generator (Electron) 已就绪', 'info');
+        log('配置生成 (Unreal脚本) 已就绪', 'info');
         log('使用方式：1) 选择 Config.h 路径；2) 拖入 xlsx 或包含 xlsx 的文件夹（工具会从 xlsx 所在目录逐级向上遍历磁盘查找 globalConfig.json）；3) 全部生成', 'info');
     }
 

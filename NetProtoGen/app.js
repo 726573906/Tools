@@ -74,8 +74,8 @@
     });
 
     elBtnBack.addEventListener('click', function () {
-        if (window.netproto && window.netproto.openMain) {
-            window.netproto.openMain();
+        if (window.nav && window.nav.openHome) {
+            window.nav.openHome();
         }
     });
 
