@@ -12,8 +12,12 @@ const fs = require('fs');
 
 const fsp = fs.promises;
 
+// 桥接核心内联在 UnrealTool 内，不依赖外部生成模块目录
+const core = require('./bridge-core');
+
 let mainWindow = null;
 let lastLoadError = '';
+let remoteAppUrl = '';
 
 // 远程页面只能访问通过对话框显式授权过的路径
 const grantedPaths = new Set();
@@ -23,6 +27,14 @@ const LAUNCH_PROGRAMS = {
     notepad: { command: 'notepad.exe', allowArgsAsPaths: true },
     explorer: { command: 'explorer.exe', allowArgsAsPaths: true },
     calc: { command: 'calc.exe', allowArgsAsPaths: false }
+};
+
+const GLOBAL_CONFIG_NAME = 'globalConfig.json';
+const MAX_ENTRIES = 20000;
+const PRUNE_DIRS = {
+    '.git': 1, '.svn': 1, '.vs': 1, '.idea': 1, 'node_modules': 1,
+    'binaries': 1, 'intermediate': 1, 'saved': 1, 'deriveddatacache': 1,
+    'build': 1, '__pycache__': 1, '.trae': 1
 };
 
 function getConfigPath() {
@@ -56,6 +68,19 @@ function normalizeUrl(value) {
     return 'http://' + url;
 }
 
+function resolveRemotePage(target) {
+    if (!remoteAppUrl) return '';
+    var base = remoteAppUrl.replace(/[^/]*$/, '');
+    var pages = {
+        home: 'index.html',
+        configGenerator: 'ConfigParser/index.html',
+        netProtoGen: 'NetProtoGen/index.html',
+        moduleTemplate: 'ModuleTemplate/index.html'
+    };
+    var relative = pages[target];
+    return relative ? base + relative : '';
+}
+
 function getOrigin(value) {
     try {
         return new URL(value).origin;
@@ -83,6 +108,42 @@ function grantPath(value) {
     grantedPaths.add(toPathKey(value));
 }
 
+// 授权一个路径及其所有父目录：ConfigParser 会沿目录向上查找 globalConfig.json
+function grantPathTree(value) {
+    var current = toPathKey(value);
+    for (;;) {
+        grantedPaths.add(current);
+        var parent = path.dirname(current);
+        if (!parent || parent === current) break;
+        current = parent;
+    }
+    saveGrantedPaths();
+}
+
+function getGrantedPathFile() {
+    return path.join(app.getPath('userData'), 'UnrealTool', 'granted-paths.json');
+}
+
+function loadGrantedPaths() {
+    try {
+        var list = JSON.parse(fs.readFileSync(getGrantedPathFile(), 'utf8'));
+        if (Array.isArray(list)) list.forEach(function (p) { grantedPaths.add(String(p)); });
+    } catch (e) {
+        // 首次运行时文件不存在，忽略
+    }
+}
+
+function saveGrantedPaths() {
+    try {
+        var file = getGrantedPathFile();
+        fsp.mkdir(path.dirname(file), { recursive: true })
+            .then(function () { return fsp.writeFile(file, JSON.stringify(Array.from(grantedPaths)), 'utf8'); })
+            .catch(function () {});
+    } catch (e) {
+        // 持久化失败不影响本次会话
+    }
+}
+
 function isGranted(value) {
     var key = toPathKey(value);
     var sep = process.platform === 'win32' ? '\\' : '/';
@@ -92,7 +153,7 @@ function isGranted(value) {
     return false;
 }
 
-function assertGrantedPath(value) {
+async function assertGrantedPath(value) {
     if (typeof value !== 'string' || !value.trim()) {
         throw new Error('缺少文件路径');
     }
@@ -100,11 +161,32 @@ function assertGrantedPath(value) {
         throw new Error('非法文件路径');
     }
     var resolved = path.resolve(value);
-    if (!isGranted(resolved)) {
+    if (isGranted(resolved)) return resolved;
+
+    if (!mainWindow || mainWindow.isDestroyed()) {
         throw new Error('路径未授权：请先通过 pickFile / pickDirectory / saveFile 选择');
     }
-    return resolved;
+
+    var answer = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        buttons: ['允许访问', '取消'],
+        defaultId: 0,
+        cancelId: 1,
+        title: '路径访问授权',
+        message: '远程应用请求访问本地路径：\n' + resolved + '\n\n是否允许？'
+    });
+    if (answer.response === 0) {
+        grantPathTree(resolved);
+        return resolved;
+    }
+    throw new Error('路径未授权：用户拒绝了访问请求');
 }
+
+const ALLOWED_DIALOG_PROPERTIES = [
+    'openFile', 'openDirectory', 'multiSelections', 'showHiddenFiles',
+    'createDirectory', 'promptToCreate', 'noResolveAliases',
+    'treatPackageAsDirectory', 'dontAddToRecent'
+];
 
 function sanitizeFilters(filters) {
     if (!Array.isArray(filters)) return undefined;
@@ -116,6 +198,159 @@ function sanitizeFilters(filters) {
             extensions: f.extensions.filter(function (e) { return typeof e === 'string'; })
         };
     });
+}
+
+function sanitizeOpenDialogOptions(options) {
+    options = options || {};
+    var properties = Array.isArray(options.properties)
+        ? options.properties.filter(function (p) { return ALLOWED_DIALOG_PROPERTIES.indexOf(p) !== -1; })
+        : [];
+    if (properties.indexOf('openFile') === -1 && properties.indexOf('openDirectory') === -1) {
+        properties.push('openFile');
+    }
+    return {
+        title: typeof options.title === 'string' ? options.title : undefined,
+        defaultPath: typeof options.defaultPath === 'string' ? options.defaultPath : undefined,
+        buttonLabel: typeof options.buttonLabel === 'string' ? options.buttonLabel : undefined,
+        message: typeof options.message === 'string' ? options.message : undefined,
+        properties: properties,
+        filters: sanitizeFilters(options.filters)
+    };
+}
+
+function log(sender, message) {
+    if (sender && typeof sender.send === 'function') {
+        sender.send('moduletemplate:log', String(message));
+    }
+}
+
+async function exists(p) {
+    return fsp.access(p).then(function () { return true; }, function () { return false; });
+}
+
+async function readIfExists(p) {
+    try {
+        return await fsp.readFile(p, 'utf8');
+    } catch (e) {
+        if (e && e.code === 'ENOENT') return null;
+        throw e;
+    }
+}
+
+async function readHeaderFiles(dir, logger) {
+    if (!(await exists(dir))) return [];
+    var entries;
+    try {
+        entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch (e) {
+        return [];
+    }
+    var files = [];
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        if (!entry.isFile() || !/\.h$/i.test(entry.name)) continue;
+        try {
+            var content = await fsp.readFile(path.join(dir, entry.name), 'utf8');
+            files.push({ name: entry.name, content: content });
+        } catch (e) {
+            logger('读取失败 ' + entry.name + '：' + e.message);
+        }
+    }
+    return files;
+}
+
+async function generateModuleTemplate(options, sender) {
+    var featureName = String(options.featureName || '').trim();
+    var namespace = String(options.namespace || '').trim();
+    var featurePath = String(options.featurePath || '').trim();
+
+    if (!featureName) throw new Error('请填写功能名称');
+    if (!featurePath) throw new Error('请填写功能路径');
+    featurePath = await assertGrantedPath(featurePath);
+
+    var logger = function (msg) { log(sender, msg); };
+    var moduleName = core.inferModuleName(featurePath);
+    var apiMacro = namespace || (moduleName ? moduleName + '_API' : '');
+    logger('开始生成：功能名称=' + featureName + '，模块名=' + moduleName +
+        '，命名空间=' + (apiMacro || '(无)'));
+    var genOptions = { apiMacro: apiMacro };
+
+    var featureDir = featurePath;
+    var cfgsDir = path.join(featureDir, 'Cfgs');
+    var datasDir = path.join(featureDir, 'Datas');
+    var msgsDir = path.join(featureDir, 'msgs');
+
+    var dirs = [featureDir, cfgsDir, datasDir, msgsDir];
+    for (var d = 0; d < dirs.length; d++) {
+        if (!(await exists(dirs[d]))) {
+            await fsp.mkdir(dirs[d], { recursive: true });
+            logger('创建目录 ' + dirs[d]);
+        }
+    }
+
+    var servicePath = path.join(featureDir, featureName + 'Service.h');
+    var serviceContent = await readIfExists(servicePath);
+    var service;
+    if (serviceContent === null) {
+        logger('未找到 ' + featureName + 'Service.h，已跳过 Req 方法、事件绑定、回调和委托生成。');
+        service = { found: false, methods: [], events: [] };
+    } else {
+        service = core.parseServiceHeader(serviceContent, featureName);
+        logger('Service 解析：' + service.methods.length + ' 个 BlueprintCallable 方法，' +
+            service.events.length + ' 个 BlueprintAssignable 事件');
+    }
+
+    var cfgFiles = await readHeaderFiles(cfgsDir, logger);
+    var parsedCfgs = core.parseConfigFiles(cfgFiles, logger);
+    var configs = parsedCfgs.configs;
+    if (configs.length === 0) {
+        logger('未找到 Cfgs 文件夹或其中没有继承 FTableRowBase 的 Config 头文件，' +
+            featureName + 'DataAsset 未添加任何配置变量。');
+    } else {
+        logger('配置解析：' + configs.length + ' 个有效配置（' +
+            configs.map(function (c) { return c.varName; }).join('、') + '）');
+    }
+
+    var written = [];
+    var time = core.nowString();
+
+    var subH = path.join(featureDir, featureName + 'Subsystem.h');
+    var subCpp = path.join(featureDir, featureName + 'Subsystem.cpp');
+    var dataH = path.join(datasDir, featureName + 'DataAsset.h');
+    var dataCpp = path.join(datasDir, featureName + 'DataAsset.cpp');
+
+    await fsp.writeFile(subH, core.generateSubsystemHeader(featureName, moduleName, service,
+        await readIfExists(subH), { time: time, apiMacro: apiMacro }), 'utf8');
+    written.push(subH);
+    logger('生成 ' + path.relative(featurePath, subH));
+
+    await fsp.writeFile(subCpp, core.generateSubsystemCpp(featureName, service,
+        await readIfExists(subCpp)), 'utf8');
+    written.push(subCpp);
+    logger('生成 ' + path.relative(featurePath, subCpp));
+
+    await fsp.writeFile(dataH, core.generateDataAssetHeader(featureName, moduleName, configs,
+        await readIfExists(dataH), genOptions), 'utf8');
+    written.push(dataH);
+    logger('生成 ' + path.relative(featurePath, dataH));
+
+    await fsp.writeFile(dataCpp, core.generateDataAssetCpp(featureName,
+        await readIfExists(dataCpp)), 'utf8');
+    written.push(dataCpp);
+    logger('生成 ' + path.relative(featurePath, dataCpp));
+
+    logger('完成，共写出 ' + written.length + ' 个文件');
+
+    return {
+        success: true,
+        featureName: featureName,
+        moduleName: moduleName,
+        serviceFound: service.found,
+        methodCount: service.methods.length,
+        eventCount: service.events.length,
+        configCount: configs.length,
+        files: written.map(function (f) { return path.relative(featurePath, f).replace(/\\/g, '/'); })
+    };
 }
 
 function bindExternalLinkInterception(remoteUrl) {
@@ -143,6 +378,7 @@ function bindExternalLinkInterception(remoteUrl) {
 function createWindow() {
     var config = readConfig();
     var remoteUrl = normalizeUrl(config.remoteUrl);
+    remoteAppUrl = remoteUrl;
     lastLoadError = '';
 
     mainWindow = new BrowserWindow({
@@ -188,6 +424,7 @@ function createWindow() {
 }
 
 app.whenReady().then(function () {
+    loadGrantedPaths();
     createWindow();
     app.on('activate', function () {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -203,6 +440,53 @@ ipcMain.handle('unrealtool:getConfig', function () {
     return readConfig();
 });
 
+// uefs 的 path 方法也统一走 IPC，执行端只在主进程
+ipcMain.handle('unrealtool:pathBasename', function (event, p) {
+    return path.basename(String(p || ''));
+});
+
+ipcMain.handle('unrealtool:pathDirname', function (event, p) {
+    return path.dirname(String(p || ''));
+});
+
+ipcMain.handle('unrealtool:pathJoin', function (event) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return path.join.apply(path, args);
+});
+
+ipcMain.handle('unrealtool:pathRelative', function (event, from, to) {
+    return path.relative(String(from || ''), String(to || ''));
+});
+
+// ModuleTemplate 生成能力：由桥接核心在本地执行，不依赖外部模块目录
+ipcMain.handle('moduletemplate:generate', async function (event, options) {
+    try {
+        return await generateModuleTemplate(options, event.sender);
+    } catch (e) {
+        var message = (e && e.message) || String(e);
+        log(event.sender, '错误：' + message);
+        return { success: false, error: message };
+    }
+});
+
+// NetProtoGen 不在客户端包内，保留通道并返回明确提示，避免页面调用时报错
+ipcMain.handle('netproto:getConfig', function () {
+    return { gitRepoUrl: '', workspaceDir: 'workspace', wikiPathMarker: '/-/wikis/' };
+});
+
+ipcMain.handle('netproto:generate', async function (event, options) {
+    var message = '客户端桥接未内置 NetProtoGen 生成模块，请在完整应用中执行通讯协议生成。';
+    log(event.sender, '错误：' + message);
+    return { success: false, error: message };
+});
+
+ipcMain.handle('unrealtool:navigate', function (event, target) {
+    var url = resolveRemotePage(target);
+    if (!url) throw new Error('未配置远程地址或未知页面：' + target);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(url);
+    return url;
+});
+
 ipcMain.handle('unrealtool:openExternal', async function (event, url) {
     if (!isSafeExternalUrl(url)) {
         throw new Error('仅允许打开 http / https / mailto 链接');
@@ -212,10 +496,18 @@ ipcMain.handle('unrealtool:openExternal', async function (event, url) {
 });
 
 ipcMain.handle('unrealtool:openPath', async function (event, filePath) {
-    var resolved = assertGrantedPath(filePath);
+    var resolved = await assertGrantedPath(filePath);
     var error = await shell.openPath(resolved);
     if (error) throw new Error(error);
     return true;
+});
+
+ipcMain.handle('unrealtool:showOpenDialog', async function (event, options) {
+    var result = await dialog.showOpenDialog(mainWindow, sanitizeOpenDialogOptions(options));
+    if (!result.canceled && Array.isArray(result.filePaths)) {
+        result.filePaths.forEach(grantPathTree);
+    }
+    return result;
 });
 
 ipcMain.handle('unrealtool:pickFile', async function (event, options) {
@@ -228,7 +520,7 @@ ipcMain.handle('unrealtool:pickFile', async function (event, options) {
         filters: sanitizeFilters(options.filters)
     });
     if (result.canceled) return [];
-    result.filePaths.forEach(grantPath);
+    result.filePaths.forEach(grantPathTree);
     return result.filePaths;
 });
 
@@ -241,7 +533,7 @@ ipcMain.handle('unrealtool:pickDirectory', async function (event, options) {
         properties: properties
     });
     if (result.canceled) return [];
-    result.filePaths.forEach(grantPath);
+    result.filePaths.forEach(grantPathTree);
     return result.filePaths;
 });
 
@@ -253,17 +545,17 @@ ipcMain.handle('unrealtool:saveFile', async function (event, options) {
         filters: sanitizeFilters(options.filters)
     });
     if (result.canceled || !result.filePath) return '';
-    grantPath(result.filePath);
+    grantPathTree(result.filePath);
     return result.filePath;
 });
 
 ipcMain.handle('unrealtool:readFile', async function (event, filePath) {
-    var resolved = assertGrantedPath(filePath);
+    var resolved = await assertGrantedPath(filePath);
     return await fsp.readFile(resolved, 'utf8');
 });
 
 ipcMain.handle('unrealtool:writeFile', async function (event, filePath, content) {
-    var resolved = assertGrantedPath(filePath);
+    var resolved = await assertGrantedPath(filePath);
     if (typeof content !== 'string') {
         throw new Error('写入内容必须是字符串');
     }
@@ -281,7 +573,10 @@ ipcMain.handle('unrealtool:launch', async function (event, action, args) {
     var safeArgs = [];
     if (program.allowArgsAsPaths) {
         var rawArgs = Array.isArray(args) ? args : [];
-        safeArgs = rawArgs.map(assertGrantedPath);
+        safeArgs = [];
+        for (var i = 0; i < rawArgs.length; i++) {
+            safeArgs.push(await assertGrantedPath(rawArgs[i]));
+        }
     }
 
     return new Promise(function (resolve, reject) {
@@ -294,4 +589,79 @@ ipcMain.handle('unrealtool:launch', async function (event, action, args) {
             if (!settled) { settled = true; resolve(true); }
         });
     });
+});
+
+// ===== uefs 兼容能力：远程页面通过 window.uefs 调用 =====
+ipcMain.handle('unrealtool:fsExists', async function (event, filePath) {
+    var resolved = await assertGrantedPath(filePath);
+    try {
+        await fsp.access(resolved);
+        return true;
+    } catch (e) {
+        return false;
+    }
+});
+
+ipcMain.handle('unrealtool:fsReadBuffer', async function (event, filePath) {
+    var resolved = await assertGrantedPath(filePath);
+    var buf = await fsp.readFile(resolved);
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+});
+
+ipcMain.handle('unrealtool:fsEnsureDir', async function (event, filePath) {
+    var resolved = await assertGrantedPath(filePath);
+    await fsp.mkdir(resolved, { recursive: true });
+    return true;
+});
+
+ipcMain.handle('unrealtool:fsWalkDir', async function (event, rootPath) {
+    var root = await assertGrantedPath(rootPath);
+    var result = { xlsxFiles: [], configs: [], truncated: false };
+    var entryCount = 0;
+    var normRoot = root.replace(/[\\/]+$/, '');
+
+    async function walk(dirPath) {
+        if (result.truncated) return;
+        var entries;
+        try {
+            entries = await fsp.readdir(dirPath, { withFileTypes: true });
+        } catch (e) {
+            return;
+        }
+        for (var i = 0; i < entries.length; i++) {
+            if (result.truncated) return;
+            var entry = entries[i];
+            entryCount++;
+            if (entryCount > MAX_ENTRIES) {
+                result.truncated = true;
+                return;
+            }
+            var entryPath = path.join(dirPath, entry.name);
+            var relPath = path.relative(normRoot, entryPath).replace(/\\/g, '/');
+
+            if (entry.isFile()) {
+                var lowerName = entry.name.toLowerCase();
+                if (lowerName === GLOBAL_CONFIG_NAME.toLowerCase()) {
+                    var cfgRel = path.relative(normRoot, dirPath).replace(/\\/g, '/');
+                    if (cfgRel === '.') cfgRel = '';
+                    result.configs.push({ path: entryPath, dirPath: cfgRel });
+                } else if (/\.(xlsx|xls)$/i.test(entry.name)) {
+                    var fileRelDir = path.relative(normRoot, dirPath).replace(/\\/g, '/');
+                    if (fileRelDir === '.') fileRelDir = '';
+                    result.xlsxFiles.push({
+                        name: entry.name,
+                        path: entryPath,
+                        dirPath: fileRelDir,
+                        relPath: relPath
+                    });
+                }
+            } else if (entry.isDirectory()) {
+                if (PRUNE_DIRS[entry.name.toLowerCase()]) continue;
+                await walk(entryPath);
+            }
+        }
+    }
+
+    await walk(normRoot);
+    return result;
 });
