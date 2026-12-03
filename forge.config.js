@@ -4,8 +4,15 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
+    // 排除不需要进入安装包的内容
+    ignore: [
+      /^\/NetProtoGen\/workspace($|\/)/,
+      /^\/\.tools($|\/)/,
+      /^\/release($|\/)/,
+    ],
   },
   rebuildConfig: {},
+  outDir: 'release',
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
