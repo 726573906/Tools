@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -42,7 +42,8 @@ const PRUNE_DIRS = {
 const DEBUG_SOURCE_FILES = [
     'index.html', 'main.js', 'preload.js', 'bridge-core.js',
     'config.json', 'forge.config.js', 'package.json',
-    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css'
+    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css',
+    'OverlayStamp/index.html', 'OverlayStamp/app.js', 'OverlayStamp/style.css'
 ];
 
 function getConfigPath() {
@@ -84,7 +85,8 @@ function resolveRemotePage(target) {
         configGenerator: 'ConfigParser/index.html',
         netProtoGen: 'NetProtoGen/index.html',
         moduleTemplate: 'ModuleTemplate/index.html',
-        debugger: 'Debugger/index.html'
+        debugger: 'Debugger/index.html',
+        overlayStamp: 'OverlayStamp/index.html'
     };
     var relative = pages[target];
     return relative ? base + relative : '';
@@ -361,6 +363,109 @@ async function generateModuleTemplate(options, sender) {
         files: written.map(function (f) { return path.relative(featurePath, f).replace(/\\/g, '/'); })
     };
 }
+
+// ===== 图片叠加模块：纯 Electron / Canvas 实现 =====
+const overlayGrantedDirs = new Set();
+
+function overlayDirKey(value) {
+    var resolved = path.resolve(value);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function grantOverlayDir(value) {
+    if (typeof value === 'string' && value.trim()) {
+        overlayGrantedDirs.add(overlayDirKey(value));
+    }
+}
+
+function isOverlayDirGranted(value) {
+    return overlayGrantedDirs.has(overlayDirKey(value));
+}
+
+function readImageAsDataUrl(filePath) {
+    var img = nativeImage.createFromBuffer(fs.readFileSync(filePath));
+    if (img.isEmpty()) throw new Error('无法识别图片：' + filePath);
+    var size = img.getSize();
+    return {
+        dataUrl: 'data:image/png;base64,' + img.toPNG().toString('base64'),
+        width: size.width,
+        height: size.height
+    };
+}
+
+function listOverlayImages(markPath, baseDir) {
+    var markAbs = path.resolve(markPath);
+    var baseAbs = path.resolve(baseDir);
+    if (!fs.existsSync(markAbs) || !fs.statSync(markAbs).isFile()) {
+        throw new Error('覆盖图不存在：' + markPath);
+    }
+    if (!fs.existsSync(baseAbs) || !fs.statSync(baseAbs).isDirectory()) {
+        throw new Error('底图文件夹不存在：' + baseDir);
+    }
+
+    grantOverlayDir(baseAbs);
+    grantOverlayDir(path.dirname(markAbs));
+
+    var files = fs.readdirSync(baseAbs).filter(function (name) {
+        var ext = path.extname(name).toLowerCase();
+        if (ext !== '.png' && ext !== '.bmp') return false;
+        var full = path.join(baseAbs, name);
+        if (!fs.statSync(full).isFile()) return false;
+        if (path.resolve(full) === markAbs) return false;
+        return true;
+    }).sort();
+
+    return {
+        mark: readImageAsDataUrl(markAbs),
+        bases: files.map(function (name) {
+            var full = path.join(baseAbs, name);
+            var info = readImageAsDataUrl(full);
+            return { name: name, path: full, dataUrl: info.dataUrl, width: info.width, height: info.height };
+        })
+    };
+}
+
+ipcMain.handle('unrealtool:overlayGrantDir', function (event, dir) {
+    grantOverlayDir(dir);
+    return true;
+});
+
+ipcMain.handle('unrealtool:overlayListImages', async function (event, options) {
+    if (!options || !options.mark || !options.base_dir) {
+        throw new Error('请指定覆盖图和底图文件夹');
+    }
+    return listOverlayImages(options.mark, options.base_dir);
+});
+
+ipcMain.handle('unrealtool:overlaySavePng', async function (event, outDir, filename, dataUrl) {
+    var outAbs = path.resolve(outDir);
+    if (!isOverlayDirGranted(outAbs)) {
+        throw new Error('输出目录未授权，请重新选择输出文件夹');
+    }
+    var name = String(filename || '');
+    if (!name || name !== path.basename(name) || /[\\/:*?"<>|]/.test(name)) {
+        throw new Error('非法输出文件名');
+    }
+    if (typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/png;base64,') !== 0) {
+        throw new Error('无效的 PNG 数据');
+    }
+    var buffer = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+    await fsp.mkdir(outAbs, { recursive: true });
+    await fsp.writeFile(path.join(outAbs, name), buffer);
+    return true;
+});
+
+ipcMain.handle('unrealtool:openOverlay', function () {
+    var localPage = path.join(__dirname, 'OverlayStamp', 'index.html');
+    if (fs.existsSync(localPage)) {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadFile(localPage);
+        return true;
+    }
+    var url = resolveRemotePage('overlayStamp');
+    if (!url) throw new Error('未配置远程地址或未知页面：overlayStamp');
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(url);
+    return url;
+});
 
 function bindExternalLinkInterception(remoteUrl) {
     var origin = getOrigin(remoteUrl);

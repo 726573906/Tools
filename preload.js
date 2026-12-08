@@ -27,7 +27,8 @@ contextBridge.exposeInMainWorld('uefs', {
 
     // dialog
     pickDirectory: function () { return ipcRenderer.invoke('dialog:pickDirectory'); },
-    pickFiles: function () { return ipcRenderer.invoke('dialog:pickFiles'); }
+    pickFiles: function () { return ipcRenderer.invoke('dialog:pickFiles'); },
+    showOpenDialog: function (options) { return ipcRenderer.invoke('dialog:showOpenDialog', options); }
 });
 
 // NetProtoGen 通讯协议生成模块
@@ -47,7 +48,20 @@ contextBridge.exposeInMainWorld('nav', {
     openConfigGenerator: function () { return ipcRenderer.invoke('module:openConfigGenerator'); },
     openNetProtoGen: function () { return ipcRenderer.invoke('module:openNetProtoGen'); },
     openModuleTemplate: function () { return ipcRenderer.invoke('module:openModuleTemplate'); },
-    openDebugger: function () { return ipcRenderer.invoke('module:openDebugger'); }
+    openDebugger: function () { return ipcRenderer.invoke('module:openDebugger'); },
+    openOverlay: function () { return ipcRenderer.invoke('module:openOverlay'); }
+});
+
+// 图片叠加模块
+contextBridge.exposeInMainWorld('overlayApi', {
+    grantDir: function (dir) { return ipcRenderer.invoke('overlay:grantDir', dir); },
+    listImages: function (options) { return ipcRenderer.invoke('overlay:listImages', options); },
+    savePng: function (outDir, filename, dataUrl) {
+        return ipcRenderer.invoke('overlay:savePng', outDir, filename, dataUrl);
+    },
+    onLog: function (callback) {
+        ipcRenderer.on('overlay:log', function (event, message) { callback(message); });
+    }
 });
 
 // 调试模块

@@ -102,7 +102,20 @@ contextBridge.exposeInMainWorld('nav', {
     openConfigGenerator: function () { return navigate('configGenerator'); },
     openNetProtoGen: function () { return navigate('netProtoGen'); },
     openModuleTemplate: function () { return navigate('moduleTemplate'); },
-    openDebugger: function () { return invoke('unrealtool:openDebugger'); }
+    openDebugger: function () { return invoke('unrealtool:openDebugger'); },
+    openOverlay: function () { return invoke('unrealtool:openOverlay'); }
+});
+
+// 图片叠加模块
+contextBridge.exposeInMainWorld('overlayApi', {
+    grantDir: function (dir) { return invoke('unrealtool:overlayGrantDir', dir); },
+    listImages: function (options) { return invoke('unrealtool:overlayListImages', options); },
+    savePng: function (outDir, filename, dataUrl) {
+        return invoke('unrealtool:overlaySavePng', outDir, filename, dataUrl);
+    },
+    onLog: function (callback) {
+        ipcRenderer.on('overlay:log', function (event, message) { callback(message); });
+    }
 });
 
 // 调试模块

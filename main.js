@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = require('fs').promises;
@@ -105,6 +105,101 @@ ipcMain.handle('module:openDebugger', function () {
 ipcMain.handle('module:openMain', function () {
     if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'index.html'));
 });
+ipcMain.handle('module:openOverlay', function () {
+    if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'OverlayStamp', 'index.html'));
+});
+
+// ===== 图片叠加模块：纯 Electron / Canvas 实现 =====
+const overlayGrantedDirs = new Set();
+
+function overlayDirKey(value) {
+    var resolved = path.resolve(value);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function grantOverlayDir(value) {
+    if (typeof value === 'string' && value.trim()) {
+        overlayGrantedDirs.add(overlayDirKey(value));
+    }
+}
+
+function isOverlayDirGranted(value) {
+    var key = overlayDirKey(value);
+    return overlayGrantedDirs.has(key);
+}
+
+function readImageAsDataUrl(filePath) {
+    var img = nativeImage.createFromBuffer(fs.readFileSync(filePath));
+    if (img.isEmpty()) throw new Error('无法识别图片：' + filePath);
+    var size = img.getSize();
+    return {
+        dataUrl: 'data:image/png;base64,' + img.toPNG().toString('base64'),
+        width: size.width,
+        height: size.height
+    };
+}
+
+function listOverlayImages(markPath, baseDir) {
+    var markAbs = path.resolve(markPath);
+    var baseAbs = path.resolve(baseDir);
+    if (!fs.existsSync(markAbs) || !fs.statSync(markAbs).isFile()) {
+        throw new Error('覆盖图不存在：' + markPath);
+    }
+    if (!fs.existsSync(baseAbs) || !fs.statSync(baseAbs).isDirectory()) {
+        throw new Error('底图文件夹不存在：' + baseDir);
+    }
+
+    grantOverlayDir(baseAbs);
+    grantOverlayDir(path.dirname(markAbs));
+
+    var files = fs.readdirSync(baseAbs).filter(function (name) {
+        var ext = path.extname(name).toLowerCase();
+        if (ext !== '.png' && ext !== '.bmp') return false;
+        var full = path.join(baseAbs, name);
+        if (!fs.statSync(full).isFile()) return false;
+        if (path.resolve(full) === markAbs) return false;
+        return true;
+    }).sort();
+
+    return {
+        mark: readImageAsDataUrl(markAbs),
+        bases: files.map(function (name) {
+            var full = path.join(baseAbs, name);
+            var info = readImageAsDataUrl(full);
+            return { name: name, path: full, dataUrl: info.dataUrl, width: info.width, height: info.height };
+        })
+    };
+}
+
+ipcMain.handle('overlay:grantDir', function (event, dir) {
+    grantOverlayDir(dir);
+    return true;
+});
+
+ipcMain.handle('overlay:listImages', async function (event, options) {
+    if (!options || !options.mark || !options.base_dir) {
+        throw new Error('请指定覆盖图和底图文件夹');
+    }
+    return listOverlayImages(options.mark, options.base_dir);
+});
+
+ipcMain.handle('overlay:savePng', async function (event, outDir, filename, dataUrl) {
+    var outAbs = path.resolve(outDir);
+    if (!isOverlayDirGranted(outAbs)) {
+        throw new Error('输出目录未授权，请重新选择输出文件夹');
+    }
+    var name = String(filename || '');
+    if (!name || name !== path.basename(name) || /[\\/:*?"<>|]/.test(name)) {
+        throw new Error('非法输出文件名');
+    }
+    if (typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/png;base64,') !== 0) {
+        throw new Error('无效的 PNG 数据');
+    }
+    var buffer = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+    await fsp.mkdir(outAbs, { recursive: true });
+    await fsp.writeFile(path.join(outAbs, name), buffer);
+    return true;
+});
 
 // ===== 调试模块：源码白名单，禁止任意路径读取 =====
 const DEBUG_SOURCE_FILES = [
@@ -113,7 +208,8 @@ const DEBUG_SOURCE_FILES = [
     'ConfigParser/index.html', 'ConfigParser/ConfigParser.js', 'ConfigParser/ConfigParser.css',
     'ModuleTemplate/index.html', 'ModuleTemplate/app.js', 'ModuleTemplate/core.js', 'ModuleTemplate/ipc.js', 'ModuleTemplate/style.css',
     'NetProtoGen/index.html', 'NetProtoGen/app.js', 'NetProtoGen/core.js', 'NetProtoGen/ipc.js', 'NetProtoGen/config.js', 'NetProtoGen/style.css',
-    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css'
+    'Debugger/index.html', 'Debugger/app.js', 'Debugger/style.css',
+    'OverlayStamp/index.html', 'OverlayStamp/app.js', 'OverlayStamp/style.css'
 ];
 
 function isDebugSourceFile(relative) {
@@ -235,6 +331,33 @@ ipcMain.handle('fs:walkDir', async function (event, rootPath) {
 });
 
 // ===== dialog =====
+ipcMain.handle('dialog:showOpenDialog', async function (event, options) {
+    options = options || {};
+    var allowed = ['openFile', 'openDirectory', 'multiSelections', 'showHiddenFiles',
+        'createDirectory', 'promptToCreate', 'noResolveAliases',
+        'treatPackageAsDirectory', 'dontAddToRecent'];
+    var properties = Array.isArray(options.properties)
+        ? options.properties.filter(function (p) { return allowed.indexOf(p) !== -1; })
+        : [];
+    if (properties.indexOf('openFile') === -1 && properties.indexOf('openDirectory') === -1) {
+        properties.push('openFile');
+    }
+    var filters = Array.isArray(options.filters)
+        ? options.filters.filter(function (f) {
+            return f && typeof f.name === 'string' && Array.isArray(f.extensions);
+        }).map(function (f) {
+            return { name: f.name, extensions: f.extensions.filter(function (e) { return typeof e === 'string'; }) };
+        })
+        : undefined;
+    return await dialog.showOpenDialog(mainWindow, {
+        title: typeof options.title === 'string' ? options.title : undefined,
+        defaultPath: typeof options.defaultPath === 'string' ? options.defaultPath : undefined,
+        buttonLabel: typeof options.buttonLabel === 'string' ? options.buttonLabel : undefined,
+        properties: properties,
+        filters: filters
+    });
+});
+
 ipcMain.handle('dialog:pickDirectory', async function (event) {
     var result = await dialog.showOpenDialog(mainWindow, {
         title: '选择目录',

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片叠加 - Unreal脚本</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+    <header class="app-header">
+        <div class="header-left">
+            <button id="btnBackHome" class="btn btn-ghost btn-sm">返回</button>
+            <span class="logo">图片叠加</span>
+        </div>
+        <div class="header-right">
+            <button id="btnClearLog" class="btn btn-ghost btn-sm">清空日志</button>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <section class="form-panel">
+            <div class="config-section">
+                <div class="section-title">路径 / 地址配置</div>
+                <div class="section-hint">以下地址均可直接输入；填写「基础地址」后，三个路径也可以填相对地址。配置可保存到本地，下次打开自动恢复。</div>
+                <div class="form-row">
+                    <label>基础地址</label>
+                    <input id="baseAddress" class="input" type="text" placeholder="可选，例如 D:\A_UE\Images">
+                </div>
+                <div class="form-row">
+                    <label>覆盖图</label>
+                    <input id="markPath" class="input" type="text" placeholder="可直接输入覆盖图地址，或 mark.png">
+                    <button id="btnPickMark" class="btn btn-sm">选择</button>
+                </div>
+                <div class="form-row">
+                    <label>底图文件夹</label>
+                    <input id="baseDir" class="input" type="text" placeholder="可直接输入底图文件夹地址，或 base">
+                    <button id="btnPickBase" class="btn btn-sm">选择</button>
+                </div>
+                <div class="form-row">
+                    <label>输出文件夹</label>
+                    <input id="outDir" class="input" type="text" placeholder="可直接输入输出文件夹地址，或 out">
+                    <button id="btnPickOut" class="btn btn-sm">选择</button>
+                </div>
+                <div class="config-actions">
+                    <button id="btnSaveConfig" class="btn btn-sm">保存配置</button>
+                    <button id="btnLoadConfig" class="btn btn-sm">载入配置</button>
+                    <button id="btnClearConfig" class="btn btn-sm btn-ghost">清空配置</button>
+                </div>
+            </div>
+
+            <div class="section-title section-title-gap">叠加参数</div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>位置</label>
+                    <select id="position" class="input">
+                        <option value="center">center</option>
+                        <option value="top-left">top-left</option>
+                        <option value="top-right">top-right</option>
+                        <option value="bottom-left">bottom-left</option>
+                        <option value="bottom-right">bottom-right</option>
+                        <option value="custom">custom (x,y)</option>
+                    </select>
+                </div>
+                <div class="form-row custom-xy" id="customXY" style="display:none;">
+                    <label>x,y</label>
+                    <input id="customPosition" class="input" type="text" placeholder="例如 100,200">
+                </div>
+                <div class="form-row"><label>边距</label><input id="margin" class="input" type="number" value="16"></div>
+                <div class="form-row"><label>缩放</label><input id="scale" class="input" type="number" step="0.05" value="1.0"></div>
+                <div class="form-row"><label>旋转</label><input id="rotation" class="input" type="number" step="1" value="0"></div>
+                <div class="form-row"><label>宽度</label><input id="width" class="input" type="number" placeholder="可选"></div>
+                <div class="form-row"><label>高度</label><input id="height" class="input" type="number" placeholder="可选"></div>
+                <div class="form-row"><label>透明度</label><input id="opacity" class="input" type="number" step="0.05" min="0" max="1" value="1"></div>
+            </div>
+
+            <div class="actions">
+                <button id="btnRun" class="btn btn-primary">开始叠加</button>
+            </div>
+        </section>
+
+        <section class="log-panel">
+            <div class="panel-title">输出日志</div>
+            <div id="logConsole" class="log-console"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
